@@ -32,13 +32,13 @@ Au premier démarrage, Docker télécharge les images puis construit PHP et Ngin
 
 | Adresse locale | Utilisation |
 | --- | --- |
-| http://localhost:8083 | Application et pages HTML |
-| http://localhost:8083/api/health | Santé de PHP et de MySQL |
-| http://localhost:8083/api/metrics | Métriques au format Prometheus |
-| http://localhost:9093 | Interface Prometheus |
-| http://localhost:3004 | Grafana, utilisateur `admin`, mot de passe de `.env` |
+| http://localhost:8081 | Application et pages HTML |
+| http://localhost:8081/api/health | Santé de PHP et de MySQL |
+| http://localhost:8081/api/metrics | Métriques au format Prometheus |
+| http://localhost:9091 | Interface Prometheus |
+| http://localhost:3002 | Grafana, utilisateur `admin`, mot de passe de `.env` |
 
-Les ports de l'hôte sont 8083, 9093 et 3004 ; ils ne changent pas les ports **internes** 80 de Nginx et Apache. MySQL et PHP ne sont pas directement publiés sur l'hôte.
+Les ports de l'hôte sont 8081, 9091 et 3002 ; ils ne changent pas les ports **internes** 80 de Nginx et Apache. MySQL et PHP ne sont pas directement publiés sur l'hôte.
 
 ```sh
 docker compose logs -f backend
@@ -99,14 +99,14 @@ Dans Prometheus, exécuter `http_requests_total`. Dans Grafana, sélectionner le
 
 ```mermaid
 flowchart LR
-    U["Navigateur : HTML / CSS / JS"] -->|"localhost:8083"| N["frontend : Nginx :80"]
+    U["Navigateur : HTML / CSS / JS"] -->|"localhost:8081"| N["frontend : Nginx :80"]
     N -->|"/api/*"| A["backend : Apache / PHP :80"]
     A -->|"PDO :3306"| D[("MySQL")]
     M["migrate : PHP CLI"] -->|"migrations puis seed facultatif"| D
     W["worker : rappels.php"] --> D
     W -. "SMTP facultatif" .-> E["Serveur de courriel"]
-    P["Prometheus :9093 sur l'hôte"] -->|"/api/metrics"| A
-    G["Grafana :3004 sur l'hôte"] --> P
+    P["Prometheus :9091 sur l'hôte"] -->|"/api/metrics"| A
+    G["Grafana :3002 sur l'hôte"] --> P
 ```
 
 ### Exemple : une réservation
@@ -274,7 +274,7 @@ Ou avec PHP installé sur l'hôte :
 php backend/tests/integration.php
 ```
 
-Le défaut de `BASE_URL` est `http://127.0.0.1:8083/api`. On peut cibler une autre stack avec cette variable.
+Le défaut de `BASE_URL` est `http://127.0.0.1:8081/api`. On peut cibler une autre stack avec cette variable.
 
 Le scénario teste la santé, les deux connexions démo, les refus de rôle, l'inscription, les 10 crédits initiaux, la recharge, les erreurs, la réservation, les +5 points, le conflit et son rollback, la modification, l'annulation, le remboursement, l'historique, l'abonnement de 30 jours, les statistiques, l'ajout/suppression d'une fermeture et d'une ouverture, puis les métriques. Les ressources temporaires du personnel sont supprimées dans un bloc `finally`. Le compte de test et l'historique restent en base : utiliser une **base de démonstration ou de CI**, pas une base réelle.
 
@@ -288,7 +288,7 @@ Vérifie JWT, requêtes fetch, erreurs HTTP/réseau et durées contiguës du pla
 
 ### Tests navigateur Cypress
 
-La stack doit déjà être accessible sur le port 8083 :
+La stack doit déjà être accessible sur le port 8081 :
 
 ```sh
 cd tests
@@ -311,7 +311,7 @@ Les jobs Docker nécessitent un runner GitLab autorisant Docker-in-Docker (**mod
 
 | Symptôme | Vérification |
 | --- | --- |
-| Port 8083 déjà utilisé | Libérer le port ou changer uniquement le port hôte dans Compose et les URL de test |
+| Port 8081 déjà utilisé | Libérer le port ou changer uniquement le port hôte dans Compose et les URL de test |
 | `migrate` termine avec un code non nul | Lire `docker compose logs migrate`, vérifier les paramètres SQL et la disponibilité de MySQL |
 | Erreur 401 | Se reconnecter ; vérifier que le navigateur conserve le jeton |
 | Erreur 403 | Vérifier le rôle utilisé : étudiant et personnel ont des droits différents |

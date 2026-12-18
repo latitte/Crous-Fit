@@ -3,9 +3,9 @@
 ## Déploiement isolé
 
 - VM : `192.168.1.26`, dossier `~/crous-fit-v4`, projet Compose `crousfit-v4`.
-- Application : http://192.168.1.26:8083/connexion.html
-- Prometheus : http://192.168.1.26:9093 — cible `http://backend:80/metrics`, état **up**.
-- Grafana : http://192.168.1.26:3004 — `/api/health` : base `ok`.
+- Application : http://192.168.1.26:8081/connexion.html
+- Prometheus : http://192.168.1.26:9091 — cible `http://backend:80/metrics`, état **up**.
+- Grafana : http://192.168.1.26:3002 — `/api/health` : base `ok`.
 - Huit services : db, migrate (termine avec code 0), backend, frontend, worker, prometheus, grafana. Volumes propres à v4.
 - Les secrets aléatoires sont uniquement dans `.env` sur la VM ; absents des sources et de l'archive.
 - v1 :8080 et v3 :8082 répondent toujours ; v2 demeure arrêtée. Aucune commande de modification de ces versions ou de leurs volumes.
@@ -41,5 +41,5 @@ docker compose exec -T -e BASE_URL=http://frontend/api backend php tests/integra
 node frontend/tests/unit.cjs
 cd tests
 npm ci
-CYPRESS_BASE_URL=http://192.168.1.26:8083 npm run e2e
+CYPRESS_BASE_URL=http://192.168.1.26:8081 npm run e2e
 ```

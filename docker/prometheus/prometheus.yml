@@ -1,0 +1,10 @@
+# Configure la collecte Prometheus sur le service backend du réseau Docker.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: crousfit-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["backend:80"]

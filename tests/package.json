@@ -1,0 +1,10 @@
+{
+  "name": "crous-fit-v4-tests",
+  "private": true,
+  "scripts": {
+    "e2e": "cypress run"
+  },
+  "devDependencies": {
+    "cypress": "13.17.0"
+  }
+}

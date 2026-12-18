@@ -1,0 +1,116 @@
+stages: [lint, test, build, e2e]
+
+lint_php:
+  stage: lint
+  image: php:8.3-cli
+  script:
+    - find backend -name '*.php' -print0 | xargs -0 -n1 php -l
+
+lint_frontend:
+  stage: lint
+  image: node:22-alpine
+  script:
+    - find frontend -name '*.js' -exec sh -c 'node --input-type=module --check < "$1"' sh {} \;
+    - node --check tests/cypress.config.cjs
+    - node --check tests/e2e/parcours.cy.js
+
+test_frontend:
+  stage: test
+  image: node:22-alpine
+  script:
+    - node frontend/tests/unit.cjs
+
+unit:
+  stage: test
+  image: php:8.3-cli
+  script:
+    - php backend/tests/unit.php
+
+integration:
+  stage: test
+  image: php:8.3-apache
+  services:
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_ROOT_PASSWORD: ci-root-only
+    MYSQL_DATABASE: crousfit_test
+    MYSQL_USER: crousfit
+    MYSQL_PASSWORD: ci-test-only
+    DB_HOST: mysql
+    DB_PORT: "3306"
+    DB_NAME: crousfit_test
+    DB_USER: crousfit
+    DB_PASSWORD: ci-test-only
+    DB_MIGRATIONS_DIR: "$CI_PROJECT_DIR/db/migrations"
+    DB_SEEDS_DIR: "$CI_PROJECT_DIR/db/seeds"
+    SEED_DEMO: "true"
+    JWT_SECRET: ci-test-secret-never-use-in-production
+    BASE_URL: http://127.0.0.1/api
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends libonig-dev
+    - docker-php-ext-install pdo_mysql mbstring
+    - |
+      php -r '
+      for ($i=0; $i<60; $i++) {
+        try {
+          new PDO("mysql:host=mysql;dbname=".getenv("DB_NAME"), getenv("DB_USER"), getenv("DB_PASSWORD"));
+          exit(0);
+        } catch (Throwable $e) { sleep(1); }
+      }
+      fwrite(STDERR, "MySQL indisponible après 60 secondes\n"); exit(1);'
+    - php backend/migrate.php
+    - mkdir -p /app
+    - cp -r backend /app/backend
+    - cp docker/apache.conf /etc/apache2/conf-enabled/crousfit.conf
+    - printf '%s\n' '<?php chdir("/app/backend"); require "index.php";' > /var/www/html/index.php
+    - apache2-foreground > /tmp/apache.log 2>&1 &
+    - |
+      php -r '
+      for ($i=0; $i<30; $i++) {
+        if (@file_get_contents("http://127.0.0.1/api/health") !== false) { exit(0); }
+        sleep(1);
+      }
+      exit(1);'
+  script:
+    - php backend/tests/integration.php
+  after_script:
+    - cat /tmp/apache.log || true
+
+.docker:
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - cp .env.example .env
+    - docker info
+
+build:
+  extends: .docker
+  stage: build
+  script:
+    - docker compose config --quiet
+    - docker compose build backend frontend
+
+e2e:
+  extends: .docker
+  stage: e2e
+  script:
+    - docker compose up --build -d --wait --wait-timeout 180
+    - docker compose exec -T -e BASE_URL=http://frontend/api backend php tests/integration.php
+    - docker create --name cypress --network crousfit-v4_default -e CYPRESS_BASE_URL=http://frontend -w /e2e --entrypoint sh cypress/included:13.17.0 -c 'npm ci --ignore-scripts --no-audit --no-fund && cypress run --project /e2e'
+    - docker cp tests/. cypress:/e2e
+    - docker start --attach cypress
+  after_script:
+    - mkdir -p tests/screenshots
+    - docker cp cypress:/e2e/cypress/screenshots/. tests/screenshots/ || true
+    - docker compose logs --no-color > compose.log
+    - docker compose down --volumes
+  artifacts:
+    when: always
+    paths: [tests/screenshots/, compose.log]
+    expire_in: 7 days

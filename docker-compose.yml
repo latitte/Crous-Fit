@@ -1,0 +1,76 @@
+name: crousfit-v4
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  env_file: .env
+  environment:
+    DB_HOST: db
+    DB_PORT: 3306
+    DB_NAME: ${DB_NAME:-crousfit}
+    DB_USER: ${DB_USER:-crousfit}
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Définir MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-crousfit}
+      MYSQL_USER: ${DB_USER:-crousfit}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Définir DB_PASSWORD}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes: [db-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$$MYSQL_ROOT_PASSWORD", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+  migrate:
+    <<: *backend
+    command: ["php", "migrate.php"]
+    healthcheck: {disable: true}
+    depends_on:
+      db: {condition: service_healthy}
+  backend:
+    <<: *backend
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      db: {condition: service_healthy}
+  worker:
+    <<: *backend
+    command: ["php", "rappels.php"]
+    healthcheck:
+      test: ["CMD", "php", "-r", 'exit(str_contains(file_get_contents("/proc/1/cmdline"), "rappels.php") ? 0 : 1);']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports: ["8083:80"]
+    depends_on:
+      backend: {condition: service_healthy}
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["9093:9090"]
+    depends_on: [backend]
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Définir GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3004:3000"]
+    depends_on: [prometheus]
+volumes:
+  db-data:
+  prometheus-data:
+  grafana-data:

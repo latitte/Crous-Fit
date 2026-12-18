@@ -1,0 +1,8 @@
+# Charge dans Grafana les tableaux de bord fournis par le volume Docker en lecture seule.
+apiVersion: 1
+providers:
+  - name: Crous-Fit
+    folder: Crous-Fit
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

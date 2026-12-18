@@ -1,6 +1,6 @@
 <?php
 // Client HTTP réel. À lancer sur une base de démonstration isolée : crée un compte.
-$base = rtrim(getenv('BASE_URL') ?: 'http://127.0.0.1:8083/api', '/');
+$base = rtrim(getenv('BASE_URL') ?: 'http://127.0.0.1:8081/api', '/');
 function requete($chemin, $methode = 'GET', $corps = null, $jeton = null) {
     global $base;
     $entetes = "Content-Type: application/json\r\n";
